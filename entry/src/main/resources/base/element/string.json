@@ -1,0 +1,24 @@
+{
+  "string": [
+    {
+      "name": "module_desc",
+      "value": "健康记录应用"
+    },
+    {
+      "name": "EntryAbility_desc",
+      "value": "健康记录主页"
+    },
+    {
+      "name": "EntryAbility_label",
+      "value": "健康记录"
+    },
+    {
+      "name": "permission_write_media_reason",
+      "value": "需要保存导出的健康数据文件到手机"
+    },
+    {
+      "name": "distributed_permission_reason",
+      "value": "用于在多个设备间同步健康数据，实现自由流转"
+    }
+  ]
+}

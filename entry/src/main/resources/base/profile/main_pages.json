@@ -1,0 +1,10 @@
+{
+  "src": [
+    "pages/Index",
+    "pages/RecordIndex",
+    "pages/HistoryIndex",
+    "pages/EditRecord",
+    "pages/SettingsIndex",
+    "pages/GoalSettings"
+  ]
+}
