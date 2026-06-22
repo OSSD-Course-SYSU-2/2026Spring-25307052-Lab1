@@ -1,10 +1,15 @@
 {
   "src": [
+    "pages/SplashScreen",
     "pages/Index",
     "pages/RecordIndex",
     "pages/HistoryIndex",
     "pages/EditRecord",
     "pages/SettingsIndex",
-    "pages/GoalSettings"
+    "pages/GoalSettings",
+    "pages/Login/Login",
+    "pages/Login/Register",
+    "pages/UserProfile",
+    "pages/ChangePassword"
   ]
 }

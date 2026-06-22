@@ -7,6 +7,8 @@ import { fileUri } from '@kit.CoreFileKit';
 import { WeightChart } from '../components/WeightChart';
 import { HeartChart } from '../components/HeartChart';
 import { SleepChart } from '../components/SleepChart';
+import { display } from '@kit.ArkUI';
+import { COLORS, RADIUS, SHADOWS, FONTS } from '../common/Theme';
 
 @Entry
 @Component
@@ -29,10 +31,30 @@ struct HistoryIndex {
   @State maxSleep: number = 0;
   @State minSleep: number = 0;
   @State currentSleep: number = 0;
+  @State windowWidth: number = 0;
   private tabs: string[] = ['列表', '体重趋势', '心率趋势', '睡眠趋势'];
 
   async aboutToAppear() {
     await this.loadRecords();
+    this.getWindowWidth();
+  }
+
+  getWindowWidth() {
+    try {
+      let displayInfo = display.getDefaultDisplaySync();
+      this.windowWidth = displayInfo.width;
+    } catch (err) {
+      console.error('获取窗口宽度失败: ' + JSON.stringify(err));
+      this.windowWidth = 400;
+    }
+  }
+
+  onPageShow() {
+    this.getWindowWidth();
+  }
+
+  isWideScreen(): boolean {
+    return this.windowWidth >= 600;
   }
 
   async loadRecords() {
@@ -177,17 +199,29 @@ struct HistoryIndex {
 
   build() {
     Column() {
+      // ===== 标题栏 =====
       Row() {
         Button('返回')
+          .backgroundColor(Color.Transparent)
+          .fontColor(COLORS.textPrimary)
+          .fontSize(16)
           .onClick(() => {
             router.back();
           })
         Text('健康历史')
           .fontSize(24)
           .fontWeight(FontWeight.Bold)
+          .fontColor(COLORS.textPrimary)
           .layoutWeight(1)
           .textAlign(TextAlign.Center)
         Button('导出')
+          .backgroundColor(COLORS.primary)
+          .borderRadius(RADIUS.button)
+          .height(36)
+          .padding({ left: 16, right: 16 })
+          .fontSize(14)
+          .fontColor(Color.White)
+          .shadow(SHADOWS.button)
           .onClick(() => {
             this.exportToCSV();
           })
@@ -195,6 +229,7 @@ struct HistoryIndex {
       .width('100%')
       .padding(16)
 
+      // ===== 搜索栏 =====
       Row() {
         TextInput({ placeholder: '按日期搜索 (如: 2026-06-01)', text: this.searchText })
           .layoutWeight(1)
@@ -208,10 +243,11 @@ struct HistoryIndex {
 
         if (this.isSearching) {
           Button('清除')
-            .backgroundColor('#FF3B30')
+            .backgroundColor(COLORS.error)
             .fontSize(14)
             .height(40)
             .margin({ left: 8 })
+            .borderRadius(RADIUS.button)
             .onClick(() => {
               this.clearSearch();
             })
@@ -223,20 +259,21 @@ struct HistoryIndex {
       if (this.isSearching) {
         Text(`找到 ${this.filteredRecords.length} 条记录`)
           .fontSize(12)
-          .fontColor('#999999')
+          .fontColor(COLORS.textSecondary)
           .margin({ left: 16, bottom: 8 })
           .alignSelf(ItemAlign.Start)
       }
 
+      // ===== Tab栏 =====
       Row() {
         ForEach(this.tabs, (tab: string, index: number) => {
           Text(tab)
             .fontSize(14)
             .fontWeight(this.currentTab === index ? FontWeight.Bold : FontWeight.Normal)
-            .fontColor(this.currentTab === index ? '#007AFF' : '#666666')
+            .fontColor(this.currentTab === index ? COLORS.primary : COLORS.textSecondary)
             .padding({ left: 8, right: 8, top: 6, bottom: 6 })
             .borderRadius(20)
-            .backgroundColor(this.currentTab === index ? '#E6F0FF' : 'transparent')
+            .backgroundColor(this.currentTab === index ? COLORS.primaryLight : 'transparent')
             .onClick(() => {
               this.currentTab = index;
             })
@@ -246,22 +283,72 @@ struct HistoryIndex {
       }
       .width('100%')
       .padding(8)
-      .backgroundColor('#FFFFFF')
+      .backgroundColor(COLORS.cardBg)
 
-      if (this.currentTab === 0) {
-        this.ListView()
-      } else if (this.currentTab === 1) {
-        this.WeightTrendView()
-      } else if (this.currentTab === 2) {
-        this.HeartTrendView()
+      // ===== 内容区域 =====
+      if (this.isWideScreen()) {
+        Row() {
+          Column() {
+            if (this.currentTab === 0) {
+              this.ListView()
+            } else {
+              Column() {
+                Text('请点击右侧查看图表')
+                  .fontSize(16)
+                  .fontColor(COLORS.textSecondary)
+              }
+              .width('100%')
+              .height('100%')
+              .justifyContent(FlexAlign.Center)
+            }
+          }
+          .width('45%')
+          .margin({ right: 16 })
+
+          Column() {
+            if (this.currentTab === 1) {
+              this.WeightTrendView()
+            } else if (this.currentTab === 2) {
+              this.HeartTrendView()
+            } else if (this.currentTab === 3) {
+              this.SleepTrendView()
+            } else {
+              Column() {
+                Text('📊 选择右侧Tab查看图表')
+                  .fontSize(16)
+                  .fontColor(COLORS.textSecondary)
+              }
+              .width('100%')
+              .height('100%')
+              .justifyContent(FlexAlign.Center)
+            }
+          }
+          .width('55%')
+          .backgroundColor(COLORS.cardBg)
+          .borderRadius(RADIUS.card)
+          .shadow(SHADOWS.card)
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .padding({ top: 8 })
       } else {
-        this.SleepTrendView()
+        if (this.currentTab === 0) {
+          this.ListView()
+        } else if (this.currentTab === 1) {
+          this.WeightTrendView()
+        } else if (this.currentTab === 2) {
+          this.HeartTrendView()
+        } else {
+          this.SleepTrendView()
+        }
       }
     }
     .width('100%')
     .height('100%')
-    .backgroundColor('#F5F5F5')
+    .backgroundColor(COLORS.background)
   }
+
+  // ==================== 列表视图（优化后） ====================
 
   @Builder
   ListView() {
@@ -269,90 +356,76 @@ struct HistoryIndex {
       Scroll() {
         Column() {
           ForEach(this.filteredRecords, (record: HealthRecord) => {
-            Row() {
-              Column() {
+            Column() {
+              // 日期行
+              Row() {
                 Text(record.date)
                   .fontSize(18)
-                  .fontWeight(FontWeight.Medium)
-                  .margin({ bottom: 8 })
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(COLORS.textPrimary)
+                Blank()
+                Row() {
+                  Button('编辑')
+                    .backgroundColor(COLORS.primary)
+                    .fontSize(12)
+                    .height(30)
+                    .width(56)
+                    .borderRadius(RADIUS.button)
+                    .fontColor(Color.White)
+                    .onClick(() => {
+                      this.editRecord(record);
+                    })
+                    .margin({ right: 8 })
 
-                Text('体重: ' + record.weight + ' kg')
-                  .fontSize(14)
-                  .fontColor('#666666')
-                  .margin({ bottom: 2 })
-
-                if (record.systolicPressure > 0) {
-                  Text('血压: ' + record.systolicPressure + '/' + record.diastolicPressure + ' mmHg')
-                    .fontSize(14)
-                    .fontColor('#666666')
-                    .margin({ bottom: 2 })
-                }
-
-                Text('心率: ' + record.heartRate + ' 次/分')
-                  .fontSize(14)
-                  .fontColor('#666666')
-                  .margin({ bottom: 2 })
-
-                Text('睡眠: ' + record.sleepHours + ' 小时')
-                  .fontSize(14)
-                  .fontColor('#666666')
-                  .margin({ bottom: 2 })
-
-                Text('步数: ' + record.steps + ' 步')
-                  .fontSize(14)
-                  .fontColor('#666666')
-                  .margin({ bottom: 2 })
-
-                if (record.temperature > 0) {
-                  Text('体温: ' + record.temperature + ' ℃')
-                    .fontSize(14)
-                    .fontColor('#666666')
-                    .margin({ bottom: 2 })
-                }
-
-                if (record.waterIntake > 0) {
-                  Text('饮水: ' + record.waterIntake + ' ml')
-                    .fontSize(14)
-                    .fontColor('#666666')
-                    .margin({ bottom: 2 })
-                }
-
-                if (record.moodScore > 0) {
-                  Text('情绪: ' + record.moodScore + '/10')
-                    .fontSize(14)
-                    .fontColor('#666666')
-                    .margin({ bottom: 2 })
+                  Button('删除')
+                    .backgroundColor(COLORS.error)
+                    .fontSize(12)
+                    .height(30)
+                    .width(56)
+                    .borderRadius(RADIUS.button)
+                    .fontColor(Color.White)
+                    .onClick(() => {
+                      this.deleteRecord(record);
+                    })
                 }
               }
-              .layoutWeight(1)
-              .alignItems(HorizontalAlign.Start)
+              .width('100%')
+              .margin({ bottom: 12 })
 
-              Column() {
-                Button('编辑')
-                  .backgroundColor('#007AFF')
-                  .fontSize(14)
-                  .height(36)
-                  .width(60)
-                  .onClick(() => {
-                    this.editRecord(record);
-                  })
-                  .margin({ bottom: 8 })
-
-                Button('删除')
-                  .backgroundColor('#FF3B30')
-                  .fontSize(14)
-                  .height(36)
-                  .width(60)
-                  .onClick(() => {
-                    this.deleteRecord(record);
-                  })
+              // 数据网格：每行2项
+              Row() {
+                this.InfoItem('⚖️ 体重', record.weight.toString() + ' kg')
+                this.InfoItem('❤️ 心率', record.heartRate.toString() + ' 次/分')
               }
+              .width('100%')
+              .margin({ bottom: 8 })
+
+              Row() {
+                this.InfoItem('😴 睡眠', record.sleepHours.toString() + ' 小时')
+                this.InfoItem('👣 步数', record.steps.toString() + ' 步')
+              }
+              .width('100%')
+              .margin({ bottom: 8 })
+
+              Row() {
+                this.InfoItem('💊 血压', record.systolicPressure > 0 ? record.systolicPressure + '/' + record.diastolicPressure + ' mmHg' : '--')
+                this.InfoItem('🌡️ 体温', record.temperature > 0 ? record.temperature.toString() + ' ℃' : '--')
+              }
+              .width('100%')
+              .margin({ bottom: 8 })
+
+              Row() {
+                this.InfoItem('💧 饮水', record.waterIntake > 0 ? record.waterIntake.toString() + ' ml' : '--')
+                this.InfoItem('😊 情绪', record.moodScore > 0 ? record.moodScore.toString() + '/10' : '--')
+              }
+              .width('100%')
             }
             .width('100%')
             .padding(16)
-            .backgroundColor(Color.White)
-            .borderRadius(12)
+            .backgroundColor(COLORS.cardBg)
+            .borderRadius(RADIUS.card)
             .margin({ bottom: 12 })
+            .shadow(SHADOWS.card)
           })
         }
         .padding(16)
@@ -362,7 +435,7 @@ struct HistoryIndex {
       Column() {
         Text(this.isSearching ? '未找到匹配的记录' : '暂无历史记录')
           .fontSize(18)
-          .fontColor('#999999')
+          .fontColor(COLORS.textSecondary)
         Text(this.isSearching ? '请尝试其他日期' : '点击右下角"记录"按钮添加')
           .fontSize(14)
           .fontColor('#CCCCCC')
@@ -374,12 +447,35 @@ struct HistoryIndex {
     }
   }
 
+  // ==================== 信息项组件 ====================
+
+  @Builder
+  InfoItem(label: string, value: string) {
+    Row() {
+      Text(label)
+        .fontSize(13)
+        .fontColor(COLORS.textSecondary)
+        .width(80)
+      Text(value)
+        .fontSize(14)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(COLORS.textPrimary)
+        .layoutWeight(1)
+        .textAlign(TextAlign.End)
+    }
+    .layoutWeight(1)
+    .padding({ left: 4, right: 4 })
+  }
+
+  // ==================== 图表视图 ====================
+
   @Builder
   WeightTrendView() {
     Column() {
       Text('📈 体重变化趋势')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
+        .fontColor(COLORS.textPrimary)
         .margin({ top: 8, bottom: 16 })
         .alignSelf(ItemAlign.Start)
 
@@ -405,6 +501,7 @@ struct HistoryIndex {
       Text('❤️ 心率变化趋势')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
+        .fontColor(COLORS.textPrimary)
         .margin({ top: 8, bottom: 16 })
         .alignSelf(ItemAlign.Start)
 
@@ -430,6 +527,7 @@ struct HistoryIndex {
       Text('😴 睡眠时长趋势')
         .fontSize(20)
         .fontWeight(FontWeight.Bold)
+        .fontColor(COLORS.textPrimary)
         .margin({ top: 8, bottom: 16 })
         .alignSelf(ItemAlign.Start)
 
@@ -454,20 +552,20 @@ struct HistoryIndex {
     Column() {
       Text(label)
         .fontSize(12)
-        .fontColor('#999999')
+        .fontColor(COLORS.textSecondary)
       Text(value)
         .fontSize(22)
         .fontWeight(FontWeight.Bold)
-        .fontColor('#007AFF')
+        .fontColor(COLORS.primary)
       Text(unit)
         .fontSize(11)
-        .fontColor('#CCCCCC')
+        .fontColor(COLORS.textSecondary)
     }
     .layoutWeight(1)
     .alignItems(HorizontalAlign.Center)
     .padding(12)
-    .backgroundColor('#F0F7FF')
-    .borderRadius(12)
+    .backgroundColor(COLORS.primaryLight)
+    .borderRadius(RADIUS.card)
     .margin({ left: 4, right: 4 })
   }
 }
